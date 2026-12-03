@@ -1,5 +1,5 @@
 import { App, Notice, Plugin, PluginSettingTab, Setting, TextFileView } from 'obsidian';
-import { parseCSV, parseTranscript, serializeCSV, TranscriptCue, TranscriptFormat } from './csv-parser';
+import { detectDelimiter, parseCSV, parseTranscript, serializeCSV, TranscriptCue, TranscriptFormat } from './csv-parser';
 import { formatJson, minifyJson, validateJson } from './json-utils';
 import { SUPPORT_ISSUES_URL } from './support';
 
@@ -35,6 +35,7 @@ interface LogLine {
 class CSVView extends TextFileView {
     data: string = '';
     parsedRows: string[][] = [];
+    delimiter: string = ',';
     sortColumn: number = -1;
     sortAscending: boolean = true;
     editMode: boolean = false;
@@ -67,7 +68,8 @@ class CSVView extends TextFileView {
 
     setViewData(data: string, _clear: boolean): void {
         this.data = data;
-        this.parsedRows = parseCSV(data);
+        this.delimiter = detectDelimiter(data);
+        this.parsedRows = parseCSV(data, this.delimiter);
         this.sortColumn = -1;
         this.sortAscending = true;
         this.renderCSV();
@@ -76,6 +78,7 @@ class CSVView extends TextFileView {
     clear(): void {
         this.data = '';
         this.parsedRows = [];
+        this.delimiter = ',';
         this.contentEl.empty();
     }
 
@@ -232,7 +235,7 @@ class CSVView extends TextFileView {
                         const newValue = td.textContent || '';
                         if (newValue !== cellValue) {
                             this.parsedRows[originalRowIndex][j] = newValue;
-                            this.data = serializeCSV(this.parsedRows);
+                            this.data = serializeCSV(this.parsedRows, this.delimiter);
                             this.requestSave();
                         }
                     });
