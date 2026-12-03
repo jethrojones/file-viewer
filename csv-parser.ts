@@ -1,8 +1,82 @@
+const DELIMITER_CANDIDATES = [',', ';', '\t', '|'];
+const DELIMITER_SAMPLE_RECORDS = 10;
+
+/**
+ * Detect the field delimiter of CSV text.
+ * Candidates are comma, semicolon, tab and pipe. Looks at the first 10 non-empty
+ * records and counts delimiters outside quotes, so quoted fields (including ones
+ * with line breaks) do not distort the result.
+ * Among the candidates that split every sampled record into the same number of
+ * fields (more than one), picks the one giving the most fields; a tie goes to the
+ * first in the order above. With no such candidate, picks the
+ * one that splits most of the records, provided it also splits the first record (the
+ * header). Falls back to a comma.
+ */
+export function detectDelimiter(csvText: string): string {
+    const text = csvText.charCodeAt(0) === 0xFEFF ? csvText.slice(1) : csvText;
+    const records: number[][] = [];
+    let counts = DELIMITER_CANDIDATES.map(() => 0);
+    let hasContent = false;
+    let inQuotes = false;
+
+    const endRecord = () => {
+        if (hasContent) records.push(counts);
+        counts = DELIMITER_CANDIDATES.map(() => 0);
+        hasContent = false;
+    };
+
+    for (let i = 0; i < text.length && records.length < DELIMITER_SAMPLE_RECORDS; i++) {
+        const char = text[i];
+        if (char === '"') {
+            inQuotes = !inQuotes;
+            hasContent = true;
+        } else if (inQuotes) {
+            hasContent = true;
+        } else if (char === '\n') {
+            endRecord();
+        } else if (char !== '\r') {
+            const candidate = DELIMITER_CANDIDATES.indexOf(char);
+            if (candidate >= 0) {
+                counts[candidate]++;
+            } else if (char.trim() !== '') {
+                hasContent = true;
+            }
+        }
+    }
+    if (records.length < DELIMITER_SAMPLE_RECORDS) endRecord();
+
+    if (records.length === 0) return ',';
+
+    let consistent = -1;
+    let consistentCount = 0;
+    for (let c = 0; c < DELIMITER_CANDIDATES.length; c++) {
+        const expected = records[0][c];
+        if (expected > consistentCount && records.every(record => record[c] === expected)) {
+            consistent = c;
+            consistentCount = expected;
+        }
+    }
+    if (consistent >= 0) return DELIMITER_CANDIDATES[consistent];
+
+    let best = ',';
+    let bestRecords = 0;
+    for (let c = 0; c < DELIMITER_CANDIDATES.length; c++) {
+        if (records[0][c] === 0) continue;
+        const splitRecords = records.filter(record => record[c] > 0).length;
+        if (splitRecords > bestRecords) {
+            best = DELIMITER_CANDIDATES[c];
+            bestRecords = splitRecords;
+        }
+    }
+    return bestRecords * 2 > records.length ? best : ',';
+}
+
 /**
  * Parse CSV text into a 2D array of strings.
  * RFC 4180 compliant - handles quoted fields, escaped quotes, and mixed line endings.
+ * The field delimiter defaults to a comma; see detectDelimiter for other separators.
  */
-export function parseCSV(csvText: string): string[][] {
+export function parseCSV(csvText: string, delimiter: string = ','): string[][] {
     const rows: string[][] = [];
     let currentRow: string[] = [];
     let currentCell = '';
@@ -30,7 +104,7 @@ export function parseCSV(csvText: string): string[][] {
             if (char === '"') {
                 inQuotes = true;
                 wasQuoted = true;
-            } else if (char === ',') {
+            } else if (char === delimiter) {
                 currentRow.push(wasQuoted ? currentCell : currentCell.trim());
                 currentCell = '';
                 wasQuoted = false;
@@ -62,16 +136,25 @@ export function parseCSV(csvText: string): string[][] {
 
 /**
  * Serialize a 2D array back to CSV text.
- * Properly quotes fields containing commas, quotes, or newlines.
+ * Properly quotes fields containing the delimiter (a comma by default), quotes, or newlines.
+ * With a delimiter other than a comma, fields containing any other candidate delimiter
+ * (comma, semicolon, tab or pipe) are quoted too, so a file does not read back with a
+ * different delimiter. With a comma the output is unchanged.
  */
-export function serializeCSV(rows: string[][]): string {
+export function serializeCSV(rows: string[][], delimiter: string = ','): string {
+    const needsQuotes = (cell: string): boolean => {
+        if (cell.includes(delimiter) || cell.includes('"') || cell.includes('\n')) {
+            return true;
+        }
+        return delimiter !== ',' && DELIMITER_CANDIDATES.some(candidate => cell.includes(candidate));
+    };
     return rows.map(row =>
         row.map(cell => {
-            if (cell.includes(',') || cell.includes('"') || cell.includes('\n')) {
+            if (needsQuotes(cell)) {
                 return '"' + cell.replace(/"/g, '""') + '"';
             }
             return cell;
-        }).join(',')
+        }).join(delimiter)
     ).join('\n');
 }
 

@@ -7,6 +7,7 @@ Use it to view and edit `.csv` files as formatted tables, edit `.json` files wit
 ## Features
 
 - **CSV Parsing** — RFC-compliant parser handling quoted fields, escaped quotes, and mixed line endings
+- **Automatic Delimiter Detection** — Opens comma, semicolon, tab, and pipe separated files in columns, and saves edits with the same delimiter
 - **Interactive Tables** — Click column headers to sort ascending/descending with smart numeric detection
 - **Inline Editing** — Toggle edit mode to modify cells directly in the table. Changes auto-save on blur. Tab/Shift+Tab to navigate between cells, Escape to deselect.
 - **CSV Search & Filter** — Real-time search across all columns with match highlighting
