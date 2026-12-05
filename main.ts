@@ -1,4 +1,5 @@
 import { App, Notice, Plugin, PluginSettingTab, Setting, TextFileView } from 'obsidian';
+import { clampColumnWidth, ColumnWidths, computeTableWidth } from './column-widths';
 import { parseCSV, parseTranscript, serializeCSV, TranscriptCue, TranscriptFormat } from './csv-parser';
 import { formatJson, minifyJson, validateJson } from './json-utils';
 import { SUPPORT_ISSUES_URL } from './support';
@@ -38,6 +39,8 @@ class CSVView extends TextFileView {
     sortColumn: number = -1;
     sortAscending: boolean = true;
     editMode: boolean = false;
+    // Column widths set by dragging, by column index. Kept only while the tab is open (never saved).
+    columnWidths: ColumnWidths = new Map();
 
     getViewType(): string {
         return CSV_VIEW_TYPE;
@@ -70,12 +73,14 @@ class CSVView extends TextFileView {
         this.parsedRows = parseCSV(data);
         this.sortColumn = -1;
         this.sortAscending = true;
+        this.columnWidths = new Map();
         this.renderCSV();
     }
 
     clear(): void {
         this.data = '';
         this.parsedRows = [];
+        this.columnWidths = new Map();
         this.contentEl.empty();
     }
 
@@ -119,6 +124,80 @@ class CSVView extends TextFileView {
             rows: [headers, ...indexedRows.map(r => r.row)],
             originalIndices: [0, ...indexedRows.map(r => r.originalIndex)]
         };
+    }
+
+    applyColumnWidths(table: HTMLTableElement, columnCount: number) {
+        const tableWidth = computeTableWidth(this.columnWidths, columnCount);
+        table.querySelector('colgroup')?.remove();
+
+        if (tableWidth === null) {
+            table.removeClass('csv-table-fixed');
+            table.style.removeProperty('width');
+            return;
+        }
+
+        table.addClass('csv-table-fixed');
+        table.style.width = `${tableWidth}px`;
+
+        const colgroup = createEl('colgroup');
+        for (let i = 0; i < columnCount; i++) {
+            const col = colgroup.createEl('col');
+            const width = this.columnWidths.get(i);
+            if (width !== undefined) {
+                col.style.width = `${width}px`;
+            }
+        }
+        table.prepend(colgroup);
+    }
+
+    attachResizeHandle(th: HTMLElement, table: HTMLTableElement, index: number, columnCount: number) {
+        const handle = th.createDiv({ cls: 'csv-resize-handle' });
+
+        // The handle sits inside the header, so keep its clicks from sorting the column.
+        handle.addEventListener('click', (e) => e.stopPropagation());
+
+        handle.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            this.columnWidths.delete(index);
+            this.applyColumnWidths(table, columnCount);
+        });
+
+        handle.addEventListener('pointerdown', (e: PointerEvent) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+
+            // Going from the automatic layout to fixed widths: freeze the other columns
+            // where they are now, so they do not jump when the first width is set.
+            if (this.columnWidths.size === 0) {
+                const ths = th.parentElement?.children;
+                for (let i = 0; ths && i < ths.length; i++) {
+                    this.columnWidths.set(i, clampColumnWidth((ths[i] as HTMLElement).offsetWidth));
+                }
+            }
+
+            const startX = e.clientX;
+            const startWidth = th.offsetWidth;
+            handle.setPointerCapture(e.pointerId);
+            handle.addClass('dragging');
+
+            const onMove = (ev: PointerEvent) => {
+                this.columnWidths.set(index, clampColumnWidth(startWidth + ev.clientX - startX));
+                this.applyColumnWidths(table, columnCount);
+            };
+            const onEnd = (ev: PointerEvent) => {
+                handle.removeEventListener('pointermove', onMove);
+                handle.removeEventListener('pointerup', onEnd);
+                handle.removeEventListener('pointercancel', onEnd);
+                if (handle.hasPointerCapture(ev.pointerId)) {
+                    handle.releasePointerCapture(ev.pointerId);
+                }
+                handle.removeClass('dragging');
+            };
+            handle.addEventListener('pointermove', onMove);
+            handle.addEventListener('pointerup', onEnd);
+            handle.addEventListener('pointercancel', onEnd);
+        });
     }
 
     renderCSV() {
@@ -196,7 +275,11 @@ class CSVView extends TextFileView {
                     this.renderCSV();
                 });
             }
+
+            this.attachResizeHandle(th, table, index, headers.length);
         });
+
+        this.applyColumnWidths(table, headers.length);
 
         // Body
         const tbody = table.createEl('tbody');
