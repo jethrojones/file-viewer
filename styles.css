@@ -186,7 +186,23 @@
 
 .csv-table th.sort-disabled {
     cursor: default;
-    pointer-events: none;
+}
+
+/* In Edit mode the header only moves; outside it a click still sorts, so it keeps the pointer cursor. */
+.csv-table th.csv-col-draggable.sort-disabled {
+    cursor: grab;
+}
+
+.csv-table th.csv-col-dragging {
+    opacity: 0.5;
+}
+
+.csv-table th.csv-col-drop-before {
+    box-shadow: inset 3px 0 0 var(--interactive-accent);
+}
+
+.csv-table th.csv-col-drop-after {
+    box-shadow: inset -3px 0 0 var(--interactive-accent);
 }
 
 .csv-table th.sort-disabled:hover {
