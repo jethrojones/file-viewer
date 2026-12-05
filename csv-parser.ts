@@ -62,12 +62,17 @@ export function parseCSV(csvText: string): string[][] {
 
 /**
  * Serialize a 2D array back to CSV text.
- * Properly quotes fields containing commas, quotes, or newlines.
+ * Properly quotes fields containing commas, quotes, newlines, or carriage
+ * returns, and fields that start or end with a space or tab (the reader trims
+ * unquoted cells, so quotes are needed to keep that whitespace).
  */
 export function serializeCSV(rows: string[][]): string {
     return rows.map(row =>
         row.map(cell => {
-            if (cell.includes(',') || cell.includes('"') || cell.includes('\n')) {
+            if (
+                cell.includes(',') || cell.includes('"') || cell.includes('\n') || cell.includes('\r') ||
+                /^[ \t]|[ \t]$/.test(cell)
+            ) {
                 return '"' + cell.replace(/"/g, '""') + '"';
             }
             return cell;

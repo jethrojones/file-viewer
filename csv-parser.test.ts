@@ -134,6 +134,38 @@ describe('round-trip', () => {
     });
 });
 
+describe('round-trip of edge whitespace', () => {
+    const roundTrip = (rows: string[][]) => parseCSV(serializeCSV(rows));
+
+    it('keeps leading and trailing spaces', () => {
+        const rows = [['A', 'B'], ['  pad  ', ' x'], ['y ', 'z']];
+        expect(serializeCSV(rows)).toBe('A,B\n"  pad  "," x"\n"y ",z');
+        expect(roundTrip(rows)).toEqual(rows);
+    });
+
+    it('keeps leading and trailing tabs', () => {
+        const rows = [['A', 'B'], ['\tx', 'y\t'], ['\t\t', 'z']];
+        expect(roundTrip(rows)).toEqual(rows);
+    });
+
+    it('keeps a lone carriage return inside a cell', () => {
+        const rows = [['A', 'B'], ['l1\rl2', 'ok']];
+        expect(serializeCSV(rows)).toBe('A,B\n"l1\rl2",ok');
+        expect(roundTrip(rows)).toEqual(rows);
+    });
+
+    it('keeps a CRLF inside a cell', () => {
+        const rows = [['A', 'B'], ['l1\r\nl2', 'ok']];
+        expect(roundTrip(rows)).toEqual(rows);
+    });
+
+    it('writes plain cells exactly as before', () => {
+        const rows = [['A', 'B c'], ['in ner', 'x-y'], ['', '1']];
+        expect(serializeCSV(rows)).toBe('A,B c\nin ner,x-y\n,1');
+        expect(roundTrip(rows)).toEqual(rows);
+    });
+});
+
 describe('parseTranscript', () => {
     it('parses SRT cues with indices and multiline text', () => {
         const srt = [
