@@ -75,6 +75,57 @@ export function serializeCSV(rows: string[][]): string {
     ).join('\n');
 }
 
+/**
+ * Whether moving column `from` to position `to` changes anything: both indices
+ * must be integers inside the header row (row 0) and different from each other.
+ */
+export function canMoveColumn(rows: string[][], from: number, to: number): boolean {
+    if (rows.length === 0) return false;
+    const columnCount = rows[0].length;
+    return Number.isInteger(from) && Number.isInteger(to)
+        && from >= 0 && to >= 0
+        && from < columnCount && to < columnCount
+        && from !== to;
+}
+
+/**
+ * Move column `from` so that it ends up at index `to` in every row, header
+ * included, and return new rows (the input is not modified).
+ *
+ * The header defines the number of columns. A row shorter than the header is
+ * padded with empty cells first, so each value follows its own column; cells
+ * beyond the header stay at the end of their row, in their original order.
+ * Indices outside the header range, `from === to` or no rows return a copy of
+ * the rows unchanged (without padding).
+ */
+export function moveColumn(rows: string[][], from: number, to: number): string[][] {
+    if (!canMoveColumn(rows, from, to)) {
+        return rows.map(row => row.slice());
+    }
+
+    const columnCount = rows[0].length;
+    return rows.map(row => {
+        const cells = Array.from({ length: Math.max(row.length, columnCount) }, (_, i) => row[i] ?? '');
+        const columns = cells.slice(0, columnCount);
+        const extra = cells.slice(columnCount);
+        const moved = columns.splice(from, 1);
+        columns.splice(to, 0, ...moved);
+        return [...columns, ...extra];
+    });
+}
+
+/**
+ * Where the column that sat at `index` ends up after column `from` is moved to
+ * position `to`. Negative indices (no column) are returned as they are.
+ */
+export function movedColumnIndex(index: number, from: number, to: number): number {
+    if (index < 0) return index;
+    if (index === from) return to;
+    if (from < to && index > from && index <= to) return index - 1;
+    if (to < from && index >= to && index < from) return index + 1;
+    return index;
+}
+
 export type TranscriptFormat = 'srt' | 'vtt';
 
 export interface TranscriptCue {

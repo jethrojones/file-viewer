@@ -1,5 +1,5 @@
-import { App, Notice, Plugin, PluginSettingTab, Setting, TextFileView } from 'obsidian';
-import { parseCSV, parseTranscript, serializeCSV, TranscriptCue, TranscriptFormat } from './csv-parser';
+import { App, Menu, Notice, Plugin, PluginSettingTab, Setting, TextFileView } from 'obsidian';
+import { canMoveColumn, moveColumn, movedColumnIndex, parseCSV, parseTranscript, serializeCSV, TranscriptCue, TranscriptFormat } from './csv-parser';
 import { formatJson, minifyJson, validateJson } from './json-utils';
 import { SUPPORT_ISSUES_URL } from './support';
 
@@ -7,6 +7,7 @@ const CSV_VIEW_TYPE = 'csv-view';
 const LOG_VIEW_TYPE = 'log-view';
 const TRANSCRIPT_VIEW_TYPE = 'transcript-view';
 const JSON_VIEW_TYPE = 'json-view';
+const COLUMN_DRAG_TYPE = 'application/x-file-viewer-column';
 
 interface CSVViewerSettings {
     enableCsvViewer: boolean;
@@ -38,6 +39,11 @@ class CSVView extends TextFileView {
     sortColumn: number = -1;
     sortAscending: boolean = true;
     editMode: boolean = false;
+    dragColumn: number = -1;
+    // True while the pointer gesture in progress was pressed down on a column width handle.
+    gestureOnResizeHandle: boolean = false;
+    // Counts renderCSV calls, so a menu opened on an earlier render can tell it is stale.
+    renderCount: number = 0;
 
     getViewType(): string {
         return CSV_VIEW_TYPE;
@@ -77,6 +83,147 @@ class CSVView extends TextFileView {
         this.data = '';
         this.parsedRows = [];
         this.contentEl.empty();
+    }
+
+    /**
+     * Move a data column to a new position (`to` is its final index) and save.
+     * Available in every mode (it saves at once); a move that changes nothing does not save.
+     */
+    moveColumnTo(from: number, to: number): void {
+        if (!canMoveColumn(this.parsedRows, from, to)) {
+            return;
+        }
+
+        // Commit a cell that is still being edited, using the layout it was rendered with.
+        const active = this.contentEl.ownerDocument?.activeElement as HTMLElement | null | undefined;
+        if (active && this.contentEl.contains(active)) {
+            active.blur();
+        }
+
+        this.parsedRows = moveColumn(this.parsedRows, from, to);
+        this.permuteColumnState(from, to);
+        this.data = serializeCSV(this.parsedRows);
+        this.requestSave();
+        this.renderCSV();
+    }
+
+    /**
+     * The single place where per-column state of the view follows a column that
+     * was moved from `from` to `to`. Any state kept by column index (for example
+     * column widths) has to be permuted here as well.
+     */
+    permuteColumnState(from: number, to: number): void {
+        this.sortColumn = movedColumnIndex(this.sortColumn, from, to);
+    }
+
+    bindColumnMove(th: HTMLElement, headerRow: HTMLElement, index: number, columnCount: number) {
+        th.setAttribute('draggable', 'true');
+        th.addClass('csv-col-draggable');
+
+        const clearIndicators = () => {
+            headerRow.querySelectorAll('th').forEach((cell) => {
+                cell.removeClass('csv-col-drop-target');
+                cell.removeClass('csv-col-drop-before');
+                cell.removeClass('csv-col-drop-after');
+            });
+        };
+
+        const endDrag = () => {
+            this.dragColumn = -1;
+            this.gestureOnResizeHandle = false;
+            th.removeClass('csv-col-dragging');
+            clearIndicators();
+        };
+
+        // The browser fires dragstart on the draggable header, not on the child that was pressed,
+        // so the press itself (capture phase, real target) tells whether the gesture was born on
+        // the width handle. Each press overwrites the mark, so a stale one cannot outlive it.
+        const markPress = (evt: Event) => {
+            const target = evt.target as Element | null;
+            this.gestureOnResizeHandle = !!target?.closest?.('.csv-resize-handle');
+        };
+        const clearPress = () => {
+            this.gestureOnResizeHandle = false;
+        };
+        th.addEventListener('pointerdown', markPress, true);
+        th.addEventListener('mousedown', markPress, true);
+        th.addEventListener('pointerup', clearPress, true);
+        th.addEventListener('mouseup', clearPress, true);
+
+        th.addEventListener('dragstart', (evt: DragEvent) => {
+            // A gesture that starts on the column width handle resizes, it never moves a column.
+            const target = evt.target as Element | null;
+            if (this.gestureOnResizeHandle || target?.closest?.('.csv-resize-handle')) {
+                this.gestureOnResizeHandle = false;
+                evt.preventDefault();
+                return;
+            }
+            this.dragColumn = index;
+            th.addClass('csv-col-dragging');
+            if (evt.dataTransfer) {
+                evt.dataTransfer.effectAllowed = 'move';
+                // A custom type: plain text could be dropped into a cell that is being edited.
+                evt.dataTransfer.setData(COLUMN_DRAG_TYPE, String(index));
+            }
+        });
+
+        th.addEventListener('dragover', (evt: DragEvent) => {
+            if (this.dragColumn < 0) return;
+            evt.preventDefault();
+            // A column drag belongs to this table: it must not reach Obsidian's own drop handling.
+            evt.stopPropagation();
+            if (evt.dataTransfer) {
+                evt.dataTransfer.dropEffect = 'move';
+            }
+            clearIndicators();
+            if (index !== this.dragColumn) {
+                th.addClass('csv-col-drop-target');
+                th.addClass(index > this.dragColumn ? 'csv-col-drop-after' : 'csv-col-drop-before');
+            }
+        });
+
+        th.addEventListener('dragleave', (evt: DragEvent) => {
+            const related = evt.relatedTarget as Node | null;
+            if (related && th.contains(related)) return;
+            th.removeClass('csv-col-drop-target');
+            th.removeClass('csv-col-drop-before');
+            th.removeClass('csv-col-drop-after');
+        });
+
+        th.addEventListener('drop', (evt: DragEvent) => {
+            if (this.dragColumn < 0) return;
+            evt.preventDefault();
+            evt.stopPropagation();
+            const from = this.dragColumn;
+            endDrag();
+            this.moveColumnTo(from, index);
+        });
+
+        th.addEventListener('dragend', endDrag);
+
+        th.addEventListener('contextmenu', (evt: MouseEvent) => {
+            evt.preventDefault();
+            const last = columnCount - 1;
+            const menu = new Menu();
+            const renderedAt = this.renderCount;
+            const addMove = (title: string, icon: string, target: number) => {
+                menu.addItem((item) => item
+                    .setTitle(title)
+                    .setIcon(icon)
+                    .setDisabled(target === index)
+                    .onClick(() => {
+                        // The menu outlives the render it was opened on: after a reload or a
+                        // redraw its column indices may point at other columns.
+                        if (!th.isConnected || this.renderCount !== renderedAt) return;
+                        this.moveColumnTo(index, target);
+                    }));
+            };
+            addMove('Move left', 'arrow-left', Math.max(index - 1, 0));
+            addMove('Move right', 'arrow-right', Math.min(index + 1, last));
+            addMove('Move to start', 'arrow-left-to-line', 0);
+            addMove('Move to end', 'arrow-right-to-line', last);
+            menu.showAtMouseEvent(evt);
+        });
     }
 
     getSortedRows(): { rows: string[][], originalIndices: number[] } {
@@ -123,6 +270,9 @@ class CSVView extends TextFileView {
 
     renderCSV() {
         this.contentEl.empty();
+        this.dragColumn = -1;
+        this.gestureOnResizeHandle = false;
+        this.renderCount++;
 
         const container = this.contentEl.createDiv({ cls: 'csv-view-content' });
 
@@ -178,6 +328,9 @@ class CSVView extends TextFileView {
                 });
             }
 
+            // Every data header can be moved, in Edit mode or not. Outside Edit mode a plain
+            // click still sorts; a drag does not (the browser sends no click after a drag).
+            this.bindColumnMove(th, headerRow, index, headers.length);
             if (this.editMode) {
                 th.addClass('sort-disabled');
             } else {
