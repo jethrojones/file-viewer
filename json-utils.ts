@@ -1,3 +1,5 @@
+import { t } from './i18n';
+
 export type JsonValidationResult = {
     valid: true;
     value: unknown;
@@ -65,23 +67,29 @@ export function minifyJson(text: string): JsonTransformResult {
 
 export function getJsonSummary(value: unknown): string {
     if (Array.isArray(value)) {
-        return `Array with ${value.length.toLocaleString()} ${value.length === 1 ? 'item' : 'items'}`;
+        return t('json.summary.array', { count: value.length });
     }
 
     if (value && typeof value === 'object') {
-        const keyCount = Object.keys(value).length;
-        return `Object with ${keyCount.toLocaleString()} ${keyCount === 1 ? 'key' : 'keys'}`;
+        return t('json.summary.object', { count: Object.keys(value).length });
     }
 
     if (value === null) {
-        return 'JSON null';
+        return t('json.summary.null');
     }
 
-    return `JSON ${typeof value}`;
+    switch (typeof value) {
+        case 'string':
+            return t('json.summary.string');
+        case 'number':
+            return t('json.summary.number');
+        default:
+            return t('json.summary.boolean');
+    }
 }
 
 function getJsonParseErrorMessage(text: string, error: unknown): string {
-    const message = error instanceof Error ? error.message : 'Invalid JSON';
+    const message = error instanceof Error ? error.message : t('json.invalid');
     const position = getErrorPosition(message, text);
 
     if (position === null) {
@@ -89,7 +97,7 @@ function getJsonParseErrorMessage(text: string, error: unknown): string {
     }
 
     const { line, column } = getLineColumn(text, position);
-    return `${message.replace(/\s*\(line \d+ column \d+\)$/, '')} at line ${line}, column ${column}`;
+    return t('json.errorAt', { message: message.replace(/\s*\(line \d+ column \d+\)$/, ''), line: String(line), column: String(column) });
 }
 
 function getErrorPosition(message: string, text: string): number | null {

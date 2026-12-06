@@ -1,5 +1,7 @@
-import { App, Notice, Plugin, PluginSettingTab, Setting, TextFileView } from 'obsidian';
+import * as obsidian from 'obsidian';
+import { App, moment, Notice, Plugin, PluginSettingTab, Setting, TextFileView } from 'obsidian';
 import { parseCSV, parseTranscript, serializeCSV, TranscriptCue, TranscriptFormat } from './csv-parser';
+import { detectLanguage, setLanguage, t } from './i18n';
 import { formatJson, minifyJson, validateJson } from './json-utils';
 import { SUPPORT_ISSUES_URL } from './support';
 
@@ -129,7 +131,7 @@ class CSVView extends TextFileView {
         const { rows, originalIndices } = this.getSortedRows();
 
         if (rows.length === 0) {
-            container.createEl('p', { text: 'No data in CSV file', cls: 'csv-view-info' });
+            container.createEl('p', { text: t('csv.empty'), cls: 'csv-view-info' });
             return;
         }
 
@@ -138,11 +140,11 @@ class CSVView extends TextFileView {
 
         const searchInput = toolbar.createEl('input', {
             cls: 'csv-view-search',
-            attr: { type: 'text', placeholder: '🔍 Search...' }
+            attr: { type: 'text', placeholder: t('csv.search') }
         });
 
         const editBtn = toolbar.createEl('button', {
-            text: 'Edit',
+            text: t('csv.edit'),
             cls: 'csv-edit-btn' + (this.editMode ? ' active' : '')
         });
         editBtn.addEventListener('click', () => {
@@ -153,7 +155,7 @@ class CSVView extends TextFileView {
         const info = toolbar.createDiv({ cls: 'csv-view-info' });
         const dataRowCount = rows.length - 1;
         const colCount = rows[0]?.length || 0;
-        info.textContent = `${dataRowCount.toLocaleString()} rows · ${colCount} columns`;
+        info.textContent = t('csv.summary', { rows: t('csv.rows', { count: dataRowCount }), columns: t('csv.columns', { count: colCount }) });
 
         // Table
         const tableWrapper = container.createDiv({ cls: 'csv-table-wrapper' });
@@ -287,9 +289,9 @@ class CSVView extends TextFileView {
             });
 
             if (query) {
-                info.textContent = `${visibleCount.toLocaleString()} of ${dataRowCount.toLocaleString()} rows`;
+                info.textContent = t('csv.filtered', { visible: visibleCount, count: dataRowCount });
             } else {
-                info.textContent = `${dataRowCount.toLocaleString()} rows · ${colCount} columns`;
+                info.textContent = t('csv.summary', { rows: t('csv.rows', { count: dataRowCount }), columns: t('csv.columns', { count: colCount }) });
             }
         });
     }
@@ -311,7 +313,7 @@ class LogView extends TextFileView {
     }
 
     getDisplayText(): string {
-        return this.file?.basename || 'Log';
+        return this.file?.basename || t('log.title');
     }
 
     getIcon(): string {
@@ -397,17 +399,17 @@ class LogView extends TextFileView {
 
         const searchInput = toolbar.createEl('input', {
             cls: 'log-view-search',
-            attr: { type: 'text', placeholder: 'Filter...' }
+            attr: { type: 'text', placeholder: t('log.filter') }
         });
         searchInput.value = this.searchQuery;
 
-        const errorBtn = this.createFilterButton(toolbar, 'Errors', 'error', this.showErrors);
-        const warnBtn = this.createFilterButton(toolbar, 'Warnings', 'warning', this.showWarnings);
-        const infoBtn = this.createFilterButton(toolbar, 'Info', 'info', this.showInfo);
-        const debugBtn = this.createFilterButton(toolbar, 'Debug', 'debug', this.showDebug);
+        const errorBtn = this.createFilterButton(toolbar, t('log.errors'), 'error', this.showErrors);
+        const warnBtn = this.createFilterButton(toolbar, t('log.warnings'), 'warning', this.showWarnings);
+        const infoBtn = this.createFilterButton(toolbar, t('log.info'), 'info', this.showInfo);
+        const debugBtn = this.createFilterButton(toolbar, t('log.debug'), 'debug', this.showDebug);
 
         const scrollBtn = toolbar.createEl('button', {
-            text: 'Auto-scroll',
+            text: t('log.autoScroll'),
             cls: 'log-scroll-btn' + (this.autoScroll ? ' active' : '')
         });
 
@@ -470,12 +472,12 @@ class LogView extends TextFileView {
         container.empty();
 
         if (this.filteredLines.length === 0) {
-            container.createDiv({ cls: 'log-empty', text: 'No matching log lines' });
-            info.textContent = `0 of ${this.lines.length.toLocaleString()} lines`;
+            container.createDiv({ cls: 'log-empty', text: t('log.empty') });
+            info.textContent = t('log.count', { visible: 0, count: this.lines.length });
             return;
         }
 
-        info.textContent = `${this.filteredLines.length.toLocaleString()} of ${this.lines.length.toLocaleString()} lines`;
+        info.textContent = t('log.count', { visible: this.filteredLines.length, count: this.lines.length });
 
         for (const line of this.filteredLines) {
             const lineEl = container.createDiv({ cls: `log-line ${line.level}` });
@@ -568,7 +570,7 @@ class TranscriptView extends TextFileView {
     }
 
     getDisplayText(): string {
-        return this.file?.basename || 'Transcript';
+        return this.file?.basename || t('transcript.title');
     }
 
     getIcon(): string {
@@ -627,7 +629,7 @@ class TranscriptView extends TextFileView {
 
         const searchInput = toolbar.createEl('input', {
             cls: 'transcript-view-search',
-            attr: { type: 'text', placeholder: 'Filter transcript...' }
+            attr: { type: 'text', placeholder: t('transcript.filter') }
         });
         searchInput.value = this.searchQuery;
 
@@ -647,12 +649,12 @@ class TranscriptView extends TextFileView {
         container.empty();
 
         if (this.filteredCues.length === 0) {
-            container.createDiv({ cls: 'transcript-empty', text: 'No matching transcript cues' });
-            info.textContent = `0 of ${this.cues.length.toLocaleString()} cues`;
+            container.createDiv({ cls: 'transcript-empty', text: t('transcript.empty') });
+            info.textContent = t('transcript.count', { visible: 0, count: this.cues.length });
             return;
         }
 
-        info.textContent = `${this.filteredCues.length.toLocaleString()} of ${this.cues.length.toLocaleString()} cues`;
+        info.textContent = t('transcript.count', { visible: this.filteredCues.length, count: this.cues.length });
 
         for (const cue of this.filteredCues) {
             const cueEl = container.createDiv({ cls: 'transcript-cue' });
@@ -762,33 +764,33 @@ class JsonView extends TextFileView {
         const toolbar = container.createDiv({ cls: 'json-view-toolbar' });
 
         const validateBtn = toolbar.createEl('button', {
-            text: 'Validate',
+            text: t('json.validate'),
             cls: 'json-action-btn'
         });
 
         const formatBtn = toolbar.createEl('button', {
-            text: 'Format',
+            text: t('json.format'),
             cls: 'json-action-btn'
         });
 
         const minifyBtn = toolbar.createEl('button', {
-            text: 'Minify',
+            text: t('json.minify'),
             cls: 'json-action-btn'
         });
 
         const indentSelect = toolbar.createEl('select', {
             cls: 'json-indent-select',
-            attr: { 'aria-label': 'JSON indentation size' }
+            attr: { 'aria-label': t('json.indentLabel') }
         });
-        indentSelect.createEl('option', { text: '2 Spaces', value: '2' });
-        indentSelect.createEl('option', { text: '4 Spaces', value: '4' });
+        indentSelect.createEl('option', { text: t('json.indent2'), value: '2' });
+        indentSelect.createEl('option', { text: t('json.indent4'), value: '4' });
         indentSelect.value = String(this.indentSize);
 
         const status = toolbar.createDiv({ cls: 'json-view-info' });
         const editor = container.createEl('textarea', {
             cls: 'json-editor',
             attr: {
-                'aria-label': 'JSON editor',
+                'aria-label': t('json.editorLabel'),
                 autocapitalize: 'off',
                 autocomplete: 'off',
                 autocorrect: 'off',
@@ -807,15 +809,15 @@ class JsonView extends TextFileView {
 
         validateBtn.addEventListener('click', () => {
             const isValid = this.updateValidationStatus();
-            new Notice(isValid ? 'JSON is valid.' : 'JSON needs a fix before formatting.');
+            new Notice(isValid ? t('json.valid') : t('json.needsFix'));
         });
 
         formatBtn.addEventListener('click', () => {
-            this.applyJsonTransform(formatJson(this.getViewData(), this.indentSize), 'JSON formatted.');
+            this.applyJsonTransform(formatJson(this.getViewData(), this.indentSize), t('json.formatted'));
         });
 
         minifyBtn.addEventListener('click', () => {
-            this.applyJsonTransform(minifyJson(this.getViewData()), 'JSON minified.');
+            this.applyJsonTransform(minifyJson(this.getViewData()), t('json.minified'));
         });
 
         editor.addEventListener('input', () => {
@@ -830,7 +832,7 @@ class JsonView extends TextFileView {
     applyJsonTransform(result: ReturnType<typeof formatJson>, successNotice: string): void {
         if (!result.success) {
             this.updateValidationStatus(result.error);
-            new Notice('JSON needs a fix before formatting.');
+            new Notice(t('json.needsFix'));
             return;
         }
 
@@ -873,6 +875,11 @@ export default class CSVViewerPlugin extends Plugin {
     settings: CSVViewerSettings;
 
     async onload() {
+        setLanguage(detectLanguage({
+            getLanguage: 'getLanguage' in obsidian ? (obsidian as { getLanguage: () => string }).getLanguage : undefined,
+            momentLocale: () => moment.locale()
+        }));
+
         await this.loadSettings();
 
         this.registerView(CSV_VIEW_TYPE, (leaf) => new CSVView(leaf));
@@ -944,65 +951,65 @@ class CSVViewerSettingTab extends PluginSettingTab {
         containerEl.empty();
 
         new Setting(containerEl)
-            .setName('CSV viewer')
-            .setDesc('Open .csv files in the interactive table viewer.')
+            .setName(t('settings.csv.name'))
+            .setDesc(t('settings.csv.desc'))
             .addToggle((toggle) => toggle
                 .setValue(this.plugin.settings.enableCsvViewer)
                 .onChange(async (value) => {
                     this.plugin.settings.enableCsvViewer = value;
                     await this.plugin.saveSettings();
-                    new Notice('Reload this plugin for file type changes to take effect.');
+                    new Notice(t('settings.reloadNotice'));
                 }));
 
         new Setting(containerEl)
-            .setName('Log viewer')
-            .setDesc('Open .log files in the filtered log viewer.')
+            .setName(t('settings.log.name'))
+            .setDesc(t('settings.log.desc'))
             .addToggle((toggle) => toggle
                 .setValue(this.plugin.settings.enableLogViewer)
                 .onChange(async (value) => {
                     this.plugin.settings.enableLogViewer = value;
                     await this.plugin.saveSettings();
-                    new Notice('Reload this plugin for file type changes to take effect.');
+                    new Notice(t('settings.reloadNotice'));
                 }));
 
         new Setting(containerEl)
-            .setName('.vtt transcript viewer')
-            .setDesc('Open .vtt files in the transcript viewer.')
+            .setName(t('settings.vtt.name'))
+            .setDesc(t('settings.vtt.desc'))
             .addToggle((toggle) => toggle
                 .setValue(this.plugin.settings.enableVttViewer)
                 .onChange(async (value) => {
                     this.plugin.settings.enableVttViewer = value;
                     await this.plugin.saveSettings();
-                    new Notice('Reload this plugin for file type changes to take effect.');
+                    new Notice(t('settings.reloadNotice'));
                 }));
 
         new Setting(containerEl)
-            .setName('.srt transcript viewer')
-            .setDesc('Open .srt files in the transcript viewer.')
+            .setName(t('settings.srt.name'))
+            .setDesc(t('settings.srt.desc'))
             .addToggle((toggle) => toggle
                 .setValue(this.plugin.settings.enableSrtViewer)
                 .onChange(async (value) => {
                     this.plugin.settings.enableSrtViewer = value;
                     await this.plugin.saveSettings();
-                    new Notice('Reload this plugin for file type changes to take effect.');
+                    new Notice(t('settings.reloadNotice'));
                 }));
 
         new Setting(containerEl)
-            .setName('JSON viewer')
-            .setDesc('Open .json files in an editable JSON viewer with validation and formatting controls.')
+            .setName(t('settings.json.name'))
+            .setDesc(t('settings.json.desc'))
             .addToggle((toggle) => toggle
                 .setValue(this.plugin.settings.enableJsonViewer)
                 .onChange(async (value) => {
                     this.plugin.settings.enableJsonViewer = value;
                     await this.plugin.saveSettings();
-                    new Notice('Reload this plugin for file type changes to take effect.');
+                    new Notice(t('settings.reloadNotice'));
                 }));
 
         new Setting(containerEl)
-            .setName('Feedback')
-            .setDesc('Report a bug or suggest a feature on GitHub.')
+            .setName(t('settings.feedback.name'))
+            .setDesc(t('settings.feedback.desc'))
             .addButton((button) => button
-                .setButtonText('Open issues')
+                .setButtonText(t('settings.feedback.button'))
                 .onClick(() => {
                     window.open(SUPPORT_ISSUES_URL);
                 }));

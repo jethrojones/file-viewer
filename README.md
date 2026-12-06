@@ -16,6 +16,7 @@ Use it to view and edit `.csv` files as formatted tables, edit `.json` files wit
 - **Theme Support** — Uses Obsidian's CSS variables so tables match your light or dark theme
 - **Responsive Layout** — Sticky headers, horizontal scrolling, and text-overflow handling for wide data
 - **Row & Column Counts** — Toolbar shows dataset dimensions and filtered result counts
+- **Languages** — The interface is available in English and Brazilian Portuguese (pt-BR), following Obsidian's language setting; numbers are formatted for the same language
 
 ## Installation
 
@@ -71,6 +72,17 @@ In the plugin options, you can enable or disable CSV, JSON, log, VTT transcript,
 ## Privacy
 
 File Viewer works entirely inside your vault. It does not make network requests, collect telemetry, show ads, require an account, or read files outside the CSV, JSON, log, or transcript file opened in Obsidian.
+
+## Translating File Viewer
+
+The plugin follows the language set in **Settings → General → Language**. English is the default and is used for any language without a translation. Plain `pt` and every `pt-*` code use Brazilian Portuguese.
+
+To add a language:
+
+1. In `i18n.ts`, add the language code to the `Language` type and a new table (copy `ptBR`) to `TRANSLATIONS`. TypeScript fails the build if a key is missing or extra.
+2. Translate every message. Keep the `{placeholders}` as they are. A message with `one` and `other` forms is chosen by the `count` value (`one` only when it is exactly 1).
+3. Teach `resolveLanguage` to map the Obsidian language code to your new language.
+4. Run `npm run verify`; `i18n.test.ts` checks that all languages have the same keys and placeholders.
 
 ## Development
 
