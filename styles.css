@@ -193,6 +193,33 @@
     background: var(--background-secondary);
 }
 
+.csv-table th .csv-resize-handle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 8px;
+    cursor: col-resize;
+    touch-action: none;
+    pointer-events: auto;
+    z-index: 1;
+}
+
+.csv-table th .csv-resize-handle:hover,
+.csv-table th .csv-resize-handle.dragging {
+    background: var(--interactive-accent);
+    opacity: 0.5;
+}
+
+.csv-table.csv-table-fixed {
+    table-layout: fixed;
+    min-width: 100%;
+}
+
+.csv-table.csv-table-fixed td {
+    max-width: none;
+}
+
 .log-view-content {
     padding: 16px;
     overflow: auto;

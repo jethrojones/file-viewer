@@ -9,6 +9,7 @@ Use it to view and edit `.csv` files as formatted tables, edit `.json` files wit
 - **CSV Parsing** — RFC-compliant parser handling quoted fields, escaped quotes, and mixed line endings
 - **Interactive Tables** — Click column headers to sort ascending/descending with smart numeric detection
 - **Inline Editing** — Toggle edit mode to modify cells directly in the table. Changes auto-save on blur. Tab/Shift+Tab to navigate between cells, Escape to deselect.
+- **Resizable Columns** — Drag the right edge of a column header to set its width, double-click the edge to reset it to automatic. Widths last while the tab is open
 - **CSV Search & Filter** — Real-time search across all columns with match highlighting
 - **JSON Editing** — Edit `.json` files in a monospace editor with live validation, friendly error locations, pretty formatting, and minifying
 - **Log Viewer** — Open `.log` files with line numbers, log level coloring, timestamp highlighting, level filters, search, and auto-scroll
