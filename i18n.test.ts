@@ -132,7 +132,7 @@ describe('json-utils translations', () => {
         expect(getJsonSummary([1, 2])).toBe('Array com 2 itens');
         expect(getJsonSummary({ a: 1 })).toBe('Objeto com 1 chave');
         expect(getJsonSummary(null)).toBe('JSON nulo');
-        expect(getJsonSummary('x')).toBe('JSON de texto');
+        expect(getJsonSummary('x')).toBe('Texto JSON');
         const result = validateJson('{"a": ');
         expect(result.valid).toBe(false);
         if (!result.valid) {

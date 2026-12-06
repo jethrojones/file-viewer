@@ -105,9 +105,9 @@ const ptBR: Translations = {
     'json.summary.array': { one: 'Array com {count} item', other: 'Array com {count} itens' },
     'json.summary.object': { one: 'Objeto com {count} chave', other: 'Objeto com {count} chaves' },
     'json.summary.null': 'JSON nulo',
-    'json.summary.string': 'JSON de texto',
-    'json.summary.number': 'JSON numérico',
-    'json.summary.boolean': 'JSON booleano',
+    'json.summary.string': 'Texto JSON',
+    'json.summary.number': 'Número JSON',
+    'json.summary.boolean': 'Booleano JSON',
     'settings.reloadNotice': 'Recarregue este plugin para que as mudanças nos tipos de arquivo tenham efeito.',
     'settings.csv.name': 'Visualizador de CSV',
     'settings.csv.desc': 'Abre arquivos .csv no visualizador de tabela interativo.',
@@ -120,7 +120,7 @@ const ptBR: Translations = {
     'settings.json.name': 'Visualizador de JSON',
     'settings.json.desc': 'Abre arquivos .json em um visualizador de JSON editável, com validação e controles de formatação.',
     'settings.feedback.name': 'Feedback',
-    'settings.feedback.desc': 'Relate um erro ou sugira um recurso no GitHub.',
+    'settings.feedback.desc': 'Informe um erro ou sugira um recurso no GitHub.',
     'settings.feedback.button': 'Abrir issues'
 };
 
