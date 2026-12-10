@@ -76,8 +76,8 @@ describe('t', () => {
         expect(t('json.summary.array', { count: 2 })).toBe('Array with 2 items');
         expect(t('json.summary.object', { count: 0 })).toBe('Object with 0 keys');
         setLanguage('pt-BR');
-        expect(t('json.summary.array', { count: 1 })).toBe('Array com 1 item');
-        expect(t('json.summary.array', { count: 2 })).toBe('Array com 2 itens');
+        expect(t('json.summary.array', { count: 1 })).toBe('Lista com 1 item');
+        expect(t('json.summary.array', { count: 2 })).toBe('Lista com 2 itens');
         expect(t('csv.rows', { count: 1 })).toBe('1 linha');
         expect(t('csv.rows', { count: 0 })).toBe('0 linhas');
         expect(t('json.summary.object', { count: 1 })).toBe('Objeto com 1 chave');
@@ -129,9 +129,9 @@ describe('language detection', () => {
 describe('json-utils translations', () => {
     it('translates JSON summaries and errors', () => {
         setLanguage('pt-BR');
-        expect(getJsonSummary([1, 2])).toBe('Array com 2 itens');
+        expect(getJsonSummary([1, 2])).toBe('Lista com 2 itens');
         expect(getJsonSummary({ a: 1 })).toBe('Objeto com 1 chave');
-        expect(getJsonSummary(null)).toBe('JSON nulo');
+        expect(getJsonSummary(null)).toBe('Nulo JSON');
         expect(getJsonSummary('x')).toBe('Texto JSON');
         const result = validateJson('{"a": ');
         expect(result.valid).toBe(false);
