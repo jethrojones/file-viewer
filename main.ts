@@ -1,4 +1,4 @@
-import { App, Notice, Plugin, PluginSettingTab, Setting, TextFileView } from 'obsidian';
+import { App, Notice, Plugin, PluginSettingTab, Setting, TextFileView, TFile } from 'obsidian';
 import { parseCSV, parseTranscript, serializeCSV, TranscriptCue, TranscriptFormat } from './csv-parser';
 import { formatJson, minifyJson, validateJson } from './json-utils';
 import { SUPPORT_ISSUES_URL } from './support';
@@ -24,6 +24,13 @@ const DEFAULT_SETTINGS: CSVViewerSettings = {
     enableJsonViewer: true
 };
 
+const UTF8_BOM = '\uFEFF';
+
+function startsWithUtf8Bom(buffer: ArrayBuffer): boolean {
+    const bytes = new Uint8Array(buffer, 0, Math.min(3, buffer.byteLength));
+    return bytes.length === 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF;
+}
+
 type LogLevel = 'error' | 'warning' | 'info' | 'debug' | 'default';
 
 interface LogLine {
@@ -38,6 +45,14 @@ class CSVView extends TextFileView {
     sortColumn: number = -1;
     sortAscending: boolean = true;
     editMode: boolean = false;
+    /**
+     * The file started with a UTF-8 BOM when it was opened. Obsidian strips the
+     * BOM on read and does not write it back, so it is put back after our saves.
+     */
+    private hadBom: boolean = false;
+    /** A cell edit asked for a save and the BOM has not been restored yet. */
+    private bomPending: boolean = false;
+    private bomRestore: Promise<void> = Promise.resolve();
 
     getViewType(): string {
         return CSV_VIEW_TYPE;
@@ -53,12 +68,46 @@ class CSVView extends TextFileView {
 
     onOpen(): Promise<void> {
         this.contentEl.addClass('csv-view-container');
+        this.registerEvent(this.app.vault.on('modify', (file) => {
+            if (file instanceof TFile && file === this.file) void this.restoreBom(file);
+        }));
         return Promise.resolve();
     }
 
-    onClose(): Promise<void> {
+    async onClose(): Promise<void> {
+        // The debounced save would run after the view is gone and nothing would restore the BOM.
+        if (this.bomPending && this.file) {
+            const file = this.file;
+            await this.save();
+            await this.restoreBom(file);
+        }
         this.contentEl.empty();
-        return Promise.resolve();
+    }
+
+    async onLoadFile(file: TFile): Promise<void> {
+        this.hadBom = startsWithUtf8Bom(await this.app.vault.adapter.readBinary(file.path));
+        this.bomPending = false;
+        await super.onLoadFile(file);
+    }
+
+    async onUnloadFile(file: TFile): Promise<void> {
+        await super.onUnloadFile(file);
+        await this.restoreBom(file);
+    }
+
+    /**
+     * After our own save wrote the file without the BOM, write it back with
+     * `vault.process`. The text kept in memory stays BOM-free, so the next
+     * read still matches the last saved data and the view is not reloaded.
+     */
+    private restoreBom(file: TFile): Promise<void> {
+        this.bomRestore = this.bomRestore.then(async () => {
+            if (!this.hadBom || !this.bomPending) return;
+            if (startsWithUtf8Bom(await this.app.vault.adapter.readBinary(file.path))) return;
+            this.bomPending = false;
+            await this.app.vault.process(file, (data) => data.startsWith(UTF8_BOM) ? data : UTF8_BOM + data);
+        }).catch((error) => console.error('Could not restore the UTF-8 BOM', error));
+        return this.bomRestore;
     }
 
     getViewData(): string {
@@ -233,6 +282,7 @@ class CSVView extends TextFileView {
                         if (newValue !== cellValue) {
                             this.parsedRows[originalRowIndex][j] = newValue;
                             this.data = serializeCSV(this.parsedRows);
+                            this.bomPending = true;
                             this.requestSave();
                         }
                     });
