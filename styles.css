@@ -550,3 +550,154 @@
         text-align: left;
     }
 }
+
+/* JSONL viewer */
+
+.jsonl-view-content.editing {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.jsonl-view-toolbar {
+    margin-bottom: 12px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 8px 0;
+    background: var(--background-primary);
+}
+
+.jsonl-view-query {
+    flex: 1;
+    min-width: 240px;
+    font-family: var(--font-monospace);
+}
+
+.jsonl-view-info {
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.jsonl-view-info.error {
+    color: var(--text-error);
+    white-space: normal;
+    font-family: var(--font-monospace);
+}
+
+.jsonl-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.jsonl-action-btn {
+    padding: 5px 12px;
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 4px;
+    background: var(--background-secondary);
+    color: var(--text-normal);
+    font-size: 12px;
+    cursor: pointer;
+    transition: border-color 0.15s ease;
+    user-select: none;
+}
+
+.jsonl-action-btn:hover {
+    border-color: var(--interactive-accent);
+}
+
+.jsonl-entry {
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 4px;
+    overflow: hidden;
+    /* Long files: let the browser skip layout and paint for records that are off screen. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 30px;
+}
+
+.jsonl-entry:hover {
+    border-color: var(--background-modifier-border-hover);
+}
+
+.jsonl-entry.invalid {
+    display: flex;
+}
+
+.jsonl-summary {
+    display: flex;
+    align-items: stretch;
+    cursor: pointer;
+    list-style: none;
+}
+
+.jsonl-summary::-webkit-details-marker {
+    display: none;
+}
+
+.jsonl-line-number {
+    min-width: 50px;
+    padding: 6px 8px;
+    text-align: right;
+    color: var(--text-faint);
+    background: var(--background-primary-alt);
+    border-right: 1px solid var(--background-modifier-border);
+    font-family: var(--font-monospace);
+    font-size: var(--font-ui-smaller);
+}
+
+.jsonl-preview {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-muted);
+    font-family: var(--font-monospace);
+    font-size: var(--font-ui-smaller);
+}
+
+.jsonl-summary > .jsonl-preview::before {
+    content: "\25B8\00a0";
+    color: var(--text-faint);
+}
+
+.jsonl-entry[open] > .jsonl-summary > .jsonl-preview::before {
+    content: "\25BE\00a0";
+}
+
+.jsonl-json {
+    margin: 0;
+    padding: 6px 12px;
+    overflow-x: auto;
+    border-top: 1px solid var(--background-modifier-border);
+    font-family: var(--font-monospace);
+    font-size: var(--font-ui-smaller);
+    white-space: pre;
+}
+
+.jsonl-invalid-message {
+    flex: 1;
+    min-width: 0;
+}
+
+.jsonl-error {
+    padding: 6px 12px 0;
+    color: var(--text-error);
+    font-size: var(--font-ui-smaller);
+}
+
+.jsonl-invalid-message > .jsonl-preview {
+    padding-top: 2px;
+}
+
+.jsonl-empty {
+    padding: 20px;
+    text-align: center;
+    color: var(--text-muted);
+}
