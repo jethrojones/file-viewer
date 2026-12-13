@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadJq } from 'jq-wasm/inline';
-import { buildQuery, parseJsonl, tagEntries } from './jsonl';
+import { buildQuery, countEntries, formatRecordCount, formatResultCount, parseJsonl, tagEntries } from './jsonl';
 
 describe('parseJsonl', () => {
     it('parses lines, keeps 1-based line numbers, skips blanks and flags bad lines', () => {
@@ -26,5 +26,25 @@ describe('jq pipeline over jsonl', () => {
     it('reports jq errors instead of throwing raw', async () => {
         const jq = await loadJq();
         expect(() => jq.json([{ n: 1, v: { a: 1 } }], buildQuery('.a |'))).toThrow();
+    });
+});
+
+describe('record counts', () => {
+    it('counts non-blank lines and how many of them are invalid', () => {
+        expect(countEntries(parseJsonl('{"a":1}\n\nnot json\n{"b":2}\noops\n'))).toEqual({ records: 4, invalid: 2 });
+        expect(countEntries(parseJsonl(''))).toEqual({ records: 0, invalid: 0 });
+    });
+
+    it('formats the unfiltered count with singular and plural', () => {
+        expect(formatRecordCount({ records: 270, invalid: 1 }, 'en-US')).toBe('270 records, 1 invalid');
+        expect(formatRecordCount({ records: 1, invalid: 0 }, 'en-US')).toBe('1 record, 0 invalid');
+        expect(formatRecordCount({ records: 0, invalid: 0 }, 'en-US')).toBe('0 records, 0 invalid');
+        expect(formatRecordCount({ records: 5000, invalid: 2 }, 'en-US')).toBe('5,000 records, 2 invalid');
+    });
+
+    it('formats the count under a jq filter with singular and plural', () => {
+        expect(formatResultCount(3, { records: 14, invalid: 2 }, 'en-US')).toBe('3 results from 14 records, 2 invalid');
+        expect(formatResultCount(1, { records: 1, invalid: 0 }, 'en-US')).toBe('1 result from 1 record, 0 invalid');
+        expect(formatResultCount(0, { records: 14, invalid: 2 }, 'en-US')).toBe('0 results from 14 records, 2 invalid');
     });
 });

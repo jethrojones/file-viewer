@@ -39,3 +39,37 @@ export function buildQuery(query: string): string {
 export function formatJsonlValue(value: unknown): string {
     return JSON.stringify(value, null, 2) ?? String(value);
 }
+
+export interface JsonlCounts {
+    /** Non-blank lines, valid or not. */
+    records: number;
+    /** Non-blank lines that are not valid JSON. */
+    invalid: number;
+}
+
+export function countEntries(entries: JsonlEntry[]): JsonlCounts {
+    return {
+        records: entries.length,
+        invalid: entries.filter((entry) => entry.error !== undefined).length
+    };
+}
+
+function formatNumber(value: number, locale?: string): string {
+    return value.toLocaleString(locale);
+}
+
+/** "1 record" / "270 records". */
+function formatRecords(records: number, locale?: string): string {
+    return `${formatNumber(records, locale)} ${records === 1 ? 'record' : 'records'}`;
+}
+
+/** "14 records, 2 invalid". */
+export function formatRecordCount({ records, invalid }: JsonlCounts, locale?: string): string {
+    return `${formatRecords(records, locale)}, ${formatNumber(invalid, locale)} invalid`;
+}
+
+/** "3 results from 14 records, 2 invalid" (jq only sees the valid lines). */
+export function formatResultCount(results: number, { records, invalid }: JsonlCounts, locale?: string): string {
+    const resultsText = `${formatNumber(results, locale)} ${results === 1 ? 'result' : 'results'}`;
+    return `${resultsText} from ${formatRecords(records, locale)}, ${formatNumber(invalid, locale)} invalid`;
+}

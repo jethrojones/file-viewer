@@ -2,7 +2,7 @@ import { App, Notice, Plugin, PluginSettingTab, Setting, TextFileView, Workspace
 import { Jq, loadJq } from 'jq-wasm/inline';
 import { parseCSV, parseTranscript, serializeCSV, TranscriptCue, TranscriptFormat } from './csv-parser';
 import { parseExtensionList } from './extensions';
-import { buildQuery, formatJsonlValue, JsonlEntry, parseJsonl, tagEntries } from './jsonl';
+import { buildQuery, countEntries, formatJsonlValue, formatRecordCount, formatResultCount, JsonlEntry, parseJsonl, tagEntries } from './jsonl';
 import { formatJson, minifyJson, validateJson } from './json-utils';
 import { SUPPORT_ISSUES_URL } from './support';
 
@@ -1035,12 +1035,12 @@ class JsonlView extends TextFileView {
 
     async renderBody(body: HTMLElement, info: HTMLElement): Promise<void> {
         const token = ++this.renderToken;
-        const total = this.entries.length;
+        const counts = countEntries(this.entries);
         body.empty();
         info.removeClass('error');
 
         if (!this.query.trim()) {
-            info.setText(`${total.toLocaleString()} lines`);
+            info.setText(formatRecordCount(counts));
             for (const entry of this.entries) {
                 this.renderEntry(body, entry.number, entry.value, entry.error);
             }
@@ -1061,7 +1061,7 @@ class JsonlView extends TextFileView {
 
         if (token !== this.renderToken) return;
 
-        info.setText(`${rows.length.toLocaleString()} results from ${total.toLocaleString()} lines`);
+        info.setText(formatResultCount(rows.length, counts));
 
         if (rows.length === 0) {
             body.createDiv({ cls: 'jsonl-empty', text: 'No lines match this filter' });
