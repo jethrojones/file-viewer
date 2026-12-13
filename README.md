@@ -12,7 +12,7 @@ Use it to view and edit `.csv` files as formatted tables, edit `.json` files wit
 - **CSV Search & Filter** — Real-time search across all columns with match highlighting
 - **JSONL Viewer** — Open `.jsonl` files as pretty-printed records with source line numbers and a jq filter bar (runs real jq 1.8 compiled to WebAssembly)
 - **JSON Editing** — Edit `.json` files in a monospace editor with live validation, friendly error locations, pretty formatting, and minifying
-- **Log Viewer** — Open `.log` and `.txt` files with line numbers, log level coloring, timestamp highlighting, level filters, search, and auto-scroll
+- **Log Viewer** — Open `.log` files (and `.txt` files, if you turn that option on) with line numbers, log level coloring, timestamp highlighting, level filters, search, and auto-scroll
 - **Transcript Viewer** — Open `.vtt` and `.srt` files as readable cue lists with timestamps, multiline captions, and search highlighting
 - **Theme Support** — Uses Obsidian's CSS variables so tables match your light or dark theme
 - **Responsive Layout** — Sticky headers, horizontal scrolling, and text-overflow handling for wide data
@@ -47,7 +47,7 @@ Once enabled, open any `.csv` file in your vault and it will render as a table a
 - **Search** — Type in the search box to filter rows. Matching cells are highlighted.
 - **Edit** — Click the Edit button in the toolbar to toggle edit mode. Click any cell to modify its contents. Changes save automatically when you click away. Sorting is disabled while editing.
 
-Open any `.log` or `.txt` file in your vault to inspect it in the log viewer.
+Open any `.log` file in your vault to inspect it in the log viewer. `.txt` files open there only if you turn on **Open .txt files in the log viewer** in the plugin options (off by default).
 
 - **Search** — Type in the filter box to show matching log lines.
 - **Level filters** — Toggle Errors, Warnings, Info, and Debug to narrow the view.
@@ -73,7 +73,7 @@ Open any `.json` file in your vault to edit it in the JSON viewer.
 
 ## Options
 
-In the plugin options, you can enable or disable CSV, JSON, JSONL, log, VTT transcript, and SRT transcript viewing separately.
+In the plugin options, you can enable or disable CSV, JSON, JSONL, log, VTT transcript, and SRT transcript viewing separately. `.txt` files are not opened by any viewer unless you turn on **Open .txt files in the log viewer**.
 Each viewer also has an **Additional extensions** field: type your own extensions (comma-separated, e.g. `jsonl, ndjson`)
 and files with those extensions open in that viewer. Reload the plugin after changing any file type option.
 

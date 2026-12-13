@@ -19,17 +19,20 @@ interface CSVViewerSettings {
     enableSrtViewer: boolean;
     enableJsonViewer: boolean;
     enableJsonlViewer: boolean;
+    /** Also open .txt files in the log viewer. Off by default so plain .txt files keep their current behavior. */
+    openTxtInLogViewer: boolean;
     /** Viewer key -> user-typed extra extensions, e.g. { json: 'jsonl, ndjson' }. */
     extraExtensions: Record<string, string>;
 }
 
-const DEFAULT_SETTINGS: CSVViewerSettings = {
+export const DEFAULT_SETTINGS: CSVViewerSettings = {
     enableCsvViewer: true,
     enableLogViewer: true,
     enableVttViewer: true,
     enableSrtViewer: true,
     enableJsonViewer: true,
     enableJsonlViewer: true,
+    openTxtInLogViewer: false,
     extraExtensions: {}
 };
 
@@ -40,6 +43,19 @@ interface ViewerConfig {
     name: string;
     desc: string;
     extensions: string[];
+    /** Extension claimed only when its own setting is on. */
+    optionalExtension?: {
+        setting: 'openTxtInLogViewer';
+        extension: string;
+        name: string;
+        desc: string;
+    };
+}
+
+/** Extensions a viewer claims on its own, before any user-typed additions. */
+export function getBuiltInExtensions(viewer: ViewerConfig, settings: Pick<CSVViewerSettings, 'openTxtInLogViewer'>): string[] {
+    const optional = viewer.optionalExtension;
+    return optional && settings[optional.setting] ? [...viewer.extensions, optional.extension] : viewer.extensions;
 }
 
 export const VIEWERS: ViewerConfig[] = [
@@ -55,9 +71,15 @@ export const VIEWERS: ViewerConfig[] = [
         key: 'log',
         viewType: LOG_VIEW_TYPE,
         enable: 'enableLogViewer',
-        name: 'Log / text viewer',
-        desc: 'Open .log and .txt files in the filtered log viewer.',
-        extensions: ['log', 'txt']
+        name: 'Log viewer',
+        desc: 'Open .log files in the filtered log viewer.',
+        extensions: ['log'],
+        optionalExtension: {
+            setting: 'openTxtInLogViewer',
+            extension: 'txt',
+            name: 'Open .txt files in the log viewer',
+            desc: 'Off by default, so .txt files keep opening as they do today. Requires the log viewer to be enabled.'
+        }
     },
     {
         key: 'vtt',
@@ -1122,7 +1144,7 @@ export default class CSVViewerPlugin extends Plugin {
             }
         };
 
-        VIEWERS.filter((viewer) => this.settings[viewer.enable]).forEach((viewer) => claim(viewer.extensions, viewer.viewType));
+        VIEWERS.filter((viewer) => this.settings[viewer.enable]).forEach((viewer) => claim(getBuiltInExtensions(viewer, this.settings), viewer.viewType));
         VIEWERS.filter((viewer) => this.settings[viewer.enable]).forEach((viewer) => claim(parseExtensionList(this.settings.extraExtensions?.[viewer.key]), viewer.viewType));
 
         this.addSettingTab(new CSVViewerSettingTab(this.app, this));
@@ -1164,7 +1186,8 @@ export default class CSVViewerPlugin extends Plugin {
             ...(typeof candidate.enableVttViewer === 'boolean' ? { enableVttViewer: candidate.enableVttViewer } : {}),
             ...(typeof candidate.enableSrtViewer === 'boolean' ? { enableSrtViewer: candidate.enableSrtViewer } : {}),
             ...(typeof candidate.enableJsonViewer === 'boolean' ? { enableJsonViewer: candidate.enableJsonViewer } : {}),
-            ...(typeof candidate.enableJsonlViewer === 'boolean' ? { enableJsonlViewer: candidate.enableJsonlViewer } : {})
+            ...(typeof candidate.enableJsonlViewer === 'boolean' ? { enableJsonlViewer: candidate.enableJsonlViewer } : {}),
+            ...(typeof candidate.openTxtInLogViewer === 'boolean' ? { openTxtInLogViewer: candidate.openTxtInLogViewer } : {})
         };
     }
 }
@@ -1203,6 +1226,20 @@ class CSVViewerSettingTab extends PluginSettingTab {
                         await this.plugin.saveSettings();
                         new Notice('Reload this plugin for file type changes to take effect.');
                     }));
+
+            const optional = viewer.optionalExtension;
+            if (optional) {
+                new Setting(containerEl)
+                    .setName(optional.name)
+                    .setDesc(optional.desc)
+                    .addToggle((toggle) => toggle
+                        .setValue(this.plugin.settings[optional.setting])
+                        .onChange(async (value) => {
+                            this.plugin.settings[optional.setting] = value;
+                            await this.plugin.saveSettings();
+                            new Notice('Reload this plugin for file type changes to take effect.');
+                        }));
+            }
         }
 
         new Setting(containerEl)
