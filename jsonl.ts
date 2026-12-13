@@ -73,3 +73,54 @@ export function formatResultCount(results: number, { records, invalid }: JsonlCo
     const resultsText = `${formatNumber(results, locale)} ${results === 1 ? 'result' : 'results'}`;
     return `${resultsText} from ${formatRecords(records, locale)}, ${formatNumber(invalid, locale)} invalid`;
 }
+
+/** Longest preview shown in a collapsed record, in characters. */
+export const PREVIEW_LENGTH = 120;
+
+/** Cut text to a one-line preview of at most `max` characters, ending in an ellipsis when cut. */
+export function truncatePreview(text: string, max: number = PREVIEW_LENGTH): string {
+    const oneLine = text.trim();
+    if (oneLine.length <= max) {
+        return oneLine;
+    }
+
+    let cut = oneLine.slice(0, max - 1);
+    // Do not leave half of a surrogate pair at the end.
+    const last = cut.charCodeAt(cut.length - 1);
+    if (last >= 0xd800 && last <= 0xdbff) {
+        cut = cut.slice(0, -1);
+    }
+    return `${cut}\u2026`;
+}
+
+/** One-line preview of a parsed value (for example a jq result), as compact JSON. */
+export function previewValue(value: unknown, max: number = PREVIEW_LENGTH): string {
+    return truncatePreview(JSON.stringify(value) ?? String(value), max);
+}
+
+/** A record as shown in the list: collapsed to `preview`, formatted from `value` only when expanded. */
+export interface JsonlRow {
+    number: number;
+    preview: string;
+    value?: unknown;
+    error?: string;
+}
+
+/** Rows for the unfiltered list. The preview comes from the source line, so no value is serialized up front. */
+export function entriesToRows(entries: JsonlEntry[]): JsonlRow[] {
+    return entries.map((entry) => ({
+        number: entry.number,
+        preview: truncatePreview(entry.raw),
+        value: entry.value,
+        error: entry.error
+    }));
+}
+
+/** Rows for the jq results: `n` is the source line and `o` the jq output. */
+export function resultsToRows(results: { n: number, o: unknown }[]): JsonlRow[] {
+    return results.map((result) => ({
+        number: result.n,
+        preview: previewValue(result.o),
+        value: result.o
+    }));
+}

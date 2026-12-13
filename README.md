@@ -2,7 +2,7 @@
 
 File Viewer lets you open common data, transcript, and text-based files directly in Obsidian with purpose-built views instead of raw plain text.
 
-Use it to view and edit `.csv` files as formatted tables, edit `.json` files with validation and spacing controls, read `.jsonl` files as pretty-printed records filtered by a jq expression, inspect `.log` files with filters and highlighting, and read `.vtt` or `.srt` transcript files as searchable timestamped cues.
+Use it to view and edit `.csv` files as formatted tables, edit `.json` files with validation and spacing controls, read `.jsonl` and `.ndjson` files as collapsible records you can filter with a jq expression, inspect `.log` files with filters and highlighting, and read `.vtt` or `.srt` transcript files as searchable timestamped cues.
 
 ## Features
 
@@ -10,7 +10,7 @@ Use it to view and edit `.csv` files as formatted tables, edit `.json` files wit
 - **Interactive Tables** — Click column headers to sort ascending/descending with smart numeric detection
 - **Inline Editing** — Toggle edit mode to modify cells directly in the table. Changes auto-save on blur. Tab/Shift+Tab to navigate between cells, Escape to deselect.
 - **CSV Search & Filter** — Real-time search across all columns with match highlighting
-- **JSONL Viewer** — Open `.jsonl` files as pretty-printed records with source line numbers and a jq filter bar (runs real jq 1.8 compiled to WebAssembly)
+- **JSONL Viewer** — Open `.jsonl` and `.ndjson` files as one collapsed line per record (source line number and a short preview) that expands to pretty-printed JSON, with a record and invalid-line count, and a jq filter bar (runs real jq 1.8 compiled to WebAssembly)
 - **JSON Editing** — Edit `.json` files in a monospace editor with live validation, friendly error locations, pretty formatting, and minifying
 - **Log Viewer** — Open `.log` files (and `.txt` files, if you turn that option on) with line numbers, log level coloring, timestamp highlighting, level filters, search, and auto-scroll
 - **Transcript Viewer** — Open `.vtt` and `.srt` files as readable cue lists with timestamps, multiline captions, and search highlighting
@@ -61,9 +61,10 @@ Open any `.vtt` or `.srt` file in your vault to read it in the transcript viewer
 
 Open any `.jsonl` or `.ndjson` file in your vault to read it in the JSONL viewer.
 
-- **jq filter** — Type any jq expression in the top bar. Each line is fed to jq separately, so `.level` or `select(.status == "error") | .msg` behaves exactly like `jq -c` on the file.
-- **Pretty output** — Every jq result is pretty-printed with the line number it came from. Filtered-out lines disappear.
-- **Errors** — Invalid JSON lines are flagged individually; jq errors show in the toolbar.
+- **Collapsed records** — Each record is one line: its source line number and a short preview. Click it to expand the pretty-printed JSON; the formatted view is only built when you expand, so long files open quickly. **Expand all** and **Collapse all** act on every record.
+- **Counts** — The toolbar shows `N records, M invalid` (or `K results from N records, M invalid` while a jq filter is active). Blank lines are ignored.
+- **Invalid lines** — A line that is not valid JSON stays visible, marked in red with the parser's message.
+- **jq filter** — Type any jq expression in the top bar. Each line is fed to jq separately, so `.level` or `select(.status == "error") | .msg` behaves exactly like `jq -c` on the file. Each result keeps the line number it came from, and filtered-out lines disappear.
 
 Open any `.json` file in your vault to edit it in the JSON viewer.
 
@@ -74,7 +75,7 @@ Open any `.json` file in your vault to edit it in the JSON viewer.
 ## Options
 
 In the plugin options, you can enable or disable CSV, JSON, JSONL, log, VTT transcript, and SRT transcript viewing separately. `.txt` files are not opened by any viewer unless you turn on **Open .txt files in the log viewer**.
-Each viewer also has an **Additional extensions** field: type your own extensions (comma-separated, e.g. `jsonl, ndjson`)
+Each viewer also has an **Additional extensions** field: type your own extensions (comma-separated, e.g. `out, trace`)
 and files with those extensions open in that viewer. Reload the plugin after changing any file type option.
 
 ## Privacy

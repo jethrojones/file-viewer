@@ -2,7 +2,7 @@ import { App, Notice, Plugin, PluginSettingTab, Setting, TextFileView, Workspace
 import { Jq, loadJq } from 'jq-wasm/inline';
 import { parseCSV, parseTranscript, serializeCSV, TranscriptCue, TranscriptFormat } from './csv-parser';
 import { parseExtensionList } from './extensions';
-import { buildQuery, countEntries, formatJsonlValue, formatRecordCount, formatResultCount, JsonlEntry, parseJsonl, tagEntries } from './jsonl';
+import { buildQuery, countEntries, entriesToRows, formatJsonlValue, formatRecordCount, formatResultCount, JsonlEntry, JsonlRow, parseJsonl, resultsToRows, tagEntries } from './jsonl';
 import { formatJson, minifyJson, validateJson } from './json-utils';
 import { SUPPORT_ISSUES_URL } from './support';
 
@@ -11,6 +11,9 @@ const LOG_VIEW_TYPE = 'log-view';
 const TRANSCRIPT_VIEW_TYPE = 'transcript-view';
 const JSON_VIEW_TYPE = 'json-view';
 const JSONL_VIEW_TYPE = 'jsonl-view';
+/** Records laid out at once when a file opens, and then per batch for the rest of a long file. */
+const JSONL_FIRST_BATCH_SIZE = 500;
+const JSONL_BATCH_SIZE = 1000;
 
 interface CSVViewerSettings {
     enableCsvViewer: boolean;
@@ -960,13 +963,18 @@ class JsonView extends TextFileView {
     }
 }
 
-class JsonlView extends TextFileView {
+export class JsonlView extends TextFileView {
     data: string = '';
     entries: JsonlEntry[] = [];
     query: string = '';
     plugin: CSVViewerPlugin;
     renderToken: number = 0;
     debounceTimer: number = 0;
+    batchTimer: number = 0;
+    /** True after "Expand all": records added by later batches open too. */
+    expandNewRows: boolean = false;
+    /** The row behind each list item, so the formatted JSON is built only when an item is expanded. */
+    rowByElement = new WeakMap<HTMLElement, JsonlRow>();
 
     constructor(leaf: WorkspaceLeaf, plugin: CSVViewerPlugin) {
         super(leaf);
@@ -992,6 +1000,7 @@ class JsonlView extends TextFileView {
 
     onClose(): Promise<void> {
         window.clearTimeout(this.debounceTimer);
+        this.stopRendering();
         this.contentEl.empty();
         return Promise.resolve();
     }
@@ -1009,6 +1018,7 @@ class JsonlView extends TextFileView {
     clear(): void {
         this.data = '';
         this.entries = [];
+        this.stopRendering();
         this.contentEl.empty();
     }
 
@@ -1032,8 +1042,21 @@ class JsonlView extends TextFileView {
         });
         queryInput.value = this.query;
 
+        const expandAllBtn = toolbar.createEl('button', { text: 'Expand all', cls: 'jsonl-action-btn' });
+        const collapseAllBtn = toolbar.createEl('button', { text: 'Collapse all', cls: 'jsonl-action-btn' });
+
         const info = toolbar.createDiv({ cls: 'jsonl-view-info' });
         const body = container.createDiv({ cls: 'jsonl-lines' });
+
+        expandAllBtn.addEventListener('click', () => this.setAllOpen(body, true));
+        collapseAllBtn.addEventListener('click', () => this.setAllOpen(body, false));
+
+        // `toggle` does not bubble, so listen in the capture phase: one listener serves every record.
+        body.addEventListener('toggle', (event: Event) => {
+            if (event.target instanceof HTMLDetailsElement) {
+                this.syncExpanded(event.target);
+            }
+        }, true);
 
         const apply = () => {
             window.clearTimeout(this.debounceTimer);
@@ -1058,14 +1081,14 @@ class JsonlView extends TextFileView {
     async renderBody(body: HTMLElement, info: HTMLElement): Promise<void> {
         const token = ++this.renderToken;
         const counts = countEntries(this.entries);
+        window.clearTimeout(this.batchTimer);
+        this.expandNewRows = false;
         body.empty();
         info.removeClass('error');
 
         if (!this.query.trim()) {
             info.setText(formatRecordCount(counts));
-            for (const entry of this.entries) {
-                this.renderEntry(body, entry.number, entry.value, entry.error);
-            }
+            this.renderRows(body, entriesToRows(this.entries));
             return;
         }
 
@@ -1090,21 +1113,82 @@ class JsonlView extends TextFileView {
             return;
         }
 
-        for (const row of rows) {
-            this.renderEntry(body, row.n, row.o);
-        }
+        this.renderRows(body, resultsToRows(rows));
     }
 
-    renderEntry(body: HTMLElement, lineNumber: number, value: unknown, error?: string): void {
-        const row = body.createDiv({ cls: 'jsonl-entry' + (error ? ' invalid' : '') });
-        row.createDiv({ cls: 'jsonl-line-number', text: String(lineNumber) });
+    /**
+     * Lay out the first records at once and the rest in batches, so a very long file shows its first
+     * records right away instead of blocking until all of them are in the page.
+     */
+    renderRows(body: HTMLElement, rows: JsonlRow[]): void {
+        const token = this.renderToken;
+        let next = 0;
 
-        if (error) {
-            row.createDiv({ cls: 'jsonl-error', text: `Invalid JSON: ${error}` });
+        const renderBatch = (size: number) => {
+            const fragment = createFragment();
+            const end = Math.min(next + size, rows.length);
+            for (; next < end; next++) {
+                this.renderEntry(fragment, rows[next]);
+            }
+            body.appendChild(fragment);
+
+            if (next < rows.length) {
+                this.batchTimer = window.setTimeout(() => {
+                    if (token === this.renderToken) renderBatch(JSONL_BATCH_SIZE);
+                }, 0);
+            }
+        };
+
+        renderBatch(JSONL_FIRST_BATCH_SIZE);
+    }
+
+    stopRendering(): void {
+        this.renderToken++;
+        window.clearTimeout(this.batchTimer);
+    }
+
+    /** Valid records start collapsed to one line; invalid ones are always shown, with the parser's message. */
+    renderEntry(body: Node, row: JsonlRow): void {
+        if (row.error) {
+            const invalid = body.createDiv({ cls: 'jsonl-entry invalid' });
+            invalid.createSpan({ cls: 'jsonl-line-number', text: String(row.number) });
+            const message = invalid.createDiv({ cls: 'jsonl-invalid-message' });
+            message.createDiv({ cls: 'jsonl-error', text: `Invalid JSON: ${row.error}` });
+            message.createDiv({ cls: 'jsonl-preview', text: row.preview });
             return;
         }
 
-        row.createEl('pre', { cls: 'jsonl-json', text: formatJsonlValue(value) });
+        const entry = body.createEl('details', { cls: 'jsonl-entry' });
+        const summary = entry.createEl('summary', { cls: 'jsonl-summary' });
+        summary.createSpan({ cls: 'jsonl-line-number', text: String(row.number) });
+        summary.createSpan({ cls: 'jsonl-preview', text: row.preview });
+        this.rowByElement.set(entry, row);
+
+        if (this.expandNewRows) {
+            entry.open = true;
+            this.syncExpanded(entry);
+        }
+    }
+
+    /** Build the formatted JSON when a record opens and drop it when it closes. */
+    syncExpanded(entry: HTMLDetailsElement): void {
+        const existing = entry.querySelector(':scope > .jsonl-json');
+        if (!entry.open) {
+            existing?.remove();
+            return;
+        }
+
+        const row = this.rowByElement.get(entry);
+        if (row && !existing) {
+            entry.createEl('pre', { cls: 'jsonl-json', text: formatJsonlValue(row.value) });
+        }
+    }
+
+    setAllOpen(body: HTMLElement, open: boolean): void {
+        this.expandNewRows = open;
+        body.querySelectorAll<HTMLDetailsElement>('details.jsonl-entry').forEach((entry) => {
+            entry.open = open;
+        });
     }
 
     getJqErrorMessage(error: unknown): string {

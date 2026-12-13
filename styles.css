@@ -589,15 +589,48 @@
     gap: 4px;
 }
 
+.jsonl-action-btn {
+    padding: 5px 12px;
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 4px;
+    background: var(--background-secondary);
+    color: var(--text-normal);
+    font-size: 12px;
+    cursor: pointer;
+    transition: border-color 0.15s ease;
+    user-select: none;
+}
+
+.jsonl-action-btn:hover {
+    border-color: var(--interactive-accent);
+}
+
 .jsonl-entry {
-    display: flex;
     border: 1px solid var(--background-modifier-border);
     border-radius: 4px;
     overflow: hidden;
+    /* Long files: let the browser skip layout and paint for records that are off screen. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 30px;
 }
 
 .jsonl-entry:hover {
     border-color: var(--background-modifier-border-hover);
+}
+
+.jsonl-entry.invalid {
+    display: flex;
+}
+
+.jsonl-summary {
+    display: flex;
+    align-items: stretch;
+    cursor: pointer;
+    list-style: none;
+}
+
+.jsonl-summary::-webkit-details-marker {
+    display: none;
 }
 
 .jsonl-line-number {
@@ -611,21 +644,50 @@
     font-size: var(--font-ui-smaller);
 }
 
-.jsonl-json {
+.jsonl-preview {
     flex: 1;
+    min-width: 0;
+    padding: 6px 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-muted);
+    font-family: var(--font-monospace);
+    font-size: var(--font-ui-smaller);
+}
+
+.jsonl-summary > .jsonl-preview::before {
+    content: "\25B8\00a0";
+    color: var(--text-faint);
+}
+
+.jsonl-entry[open] > .jsonl-summary > .jsonl-preview::before {
+    content: "\25BE\00a0";
+}
+
+.jsonl-json {
     margin: 0;
     padding: 6px 12px;
     overflow-x: auto;
+    border-top: 1px solid var(--background-modifier-border);
     font-family: var(--font-monospace);
     font-size: var(--font-ui-smaller);
     white-space: pre;
 }
 
-.jsonl-error {
+.jsonl-invalid-message {
     flex: 1;
-    padding: 6px 12px;
+    min-width: 0;
+}
+
+.jsonl-error {
+    padding: 6px 12px 0;
     color: var(--text-error);
     font-size: var(--font-ui-smaller);
+}
+
+.jsonl-invalid-message > .jsonl-preview {
+    padding-top: 2px;
 }
 
 .jsonl-empty {
