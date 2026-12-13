@@ -553,6 +553,12 @@
 
 /* JSONL viewer */
 
+.jsonl-view-content.editing {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
 .jsonl-view-toolbar {
     margin-bottom: 12px;
     display: flex;

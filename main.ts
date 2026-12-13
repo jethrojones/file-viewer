@@ -971,6 +971,9 @@ export class JsonlView extends TextFileView {
     renderToken: number = 0;
     debounceTimer: number = 0;
     batchTimer: number = 0;
+    /** Raw text mode: the file as a plain editable text area instead of the record list. */
+    editMode: boolean = false;
+    editorEl?: HTMLTextAreaElement;
     /** True after "Expand all": records added by later batches open too. */
     expandNewRows: boolean = false;
     /** The row behind each list item, so the formatted JSON is built only when an item is expanded. */
@@ -1001,15 +1004,20 @@ export class JsonlView extends TextFileView {
     onClose(): Promise<void> {
         window.clearTimeout(this.debounceTimer);
         this.stopRendering();
+        this.editorEl = undefined;
         this.contentEl.empty();
         return Promise.resolve();
     }
 
+    /** In edit mode this is the text area's content exactly as typed: it is saved without any reformatting. */
     getViewData(): string {
-        return this.data;
+        return this.editorEl?.value ?? this.data;
     }
 
-    setViewData(data: string, _clear: boolean): void {
+    setViewData(data: string, clear: boolean): void {
+        if (clear) {
+            this.editMode = false;
+        }
         this.data = data;
         this.entries = parseJsonl(data);
         this.renderJsonl();
@@ -1018,16 +1026,82 @@ export class JsonlView extends TextFileView {
     clear(): void {
         this.data = '';
         this.entries = [];
+        this.editMode = false;
+        this.editorEl = undefined;
         this.stopRendering();
         this.contentEl.empty();
     }
 
     renderJsonl(): void {
+        window.clearTimeout(this.debounceTimer);
+        this.stopRendering();
+        this.editorEl = undefined;
         this.contentEl.empty();
 
-        const container = this.contentEl.createDiv({ cls: 'jsonl-view-content' });
+        const container = this.contentEl.createDiv({ cls: 'jsonl-view-content' + (this.editMode ? ' editing' : '') });
         const toolbar = container.createDiv({ cls: 'jsonl-view-toolbar' });
 
+        if (this.editMode) {
+            this.renderEditor(container, toolbar);
+        } else {
+            this.renderList(container, toolbar);
+        }
+    }
+
+    renderEditButton(toolbar: HTMLElement): void {
+        const editBtn = toolbar.createEl('button', {
+            text: 'Edit',
+            cls: 'csv-edit-btn' + (this.editMode ? ' active' : '')
+        });
+        editBtn.addEventListener('click', () => this.toggleEditMode());
+    }
+
+    /** Switch between the record list and the raw text. Leaving the editor re-reads the text that was typed. */
+    toggleEditMode(): void {
+        if (this.editMode) {
+            this.data = this.getViewData();
+            this.entries = parseJsonl(this.data);
+        }
+        this.editMode = !this.editMode;
+        this.renderJsonl();
+    }
+
+    /** Raw text of the file. Saving writes what was typed: nothing is parsed, reformatted or re-serialized. */
+    renderEditor(container: HTMLElement, toolbar: HTMLElement): void {
+        this.renderEditButton(toolbar);
+        const info = toolbar.createDiv({ cls: 'jsonl-view-info' });
+        info.setText(formatRecordCount(countEntries(this.entries)));
+
+        const editor = container.createEl('textarea', {
+            cls: 'json-editor',
+            attr: {
+                'aria-label': 'Raw text editor',
+                autocapitalize: 'off',
+                autocomplete: 'off',
+                autocorrect: 'off',
+                spellcheck: 'false',
+                wrap: 'off'
+            }
+        });
+        editor.value = this.data;
+        this.editorEl = editor;
+
+        editor.addEventListener('input', () => {
+            this.handleEditorInput(editor.value);
+            window.clearTimeout(this.debounceTimer);
+            this.debounceTimer = window.setTimeout(() => {
+                this.entries = parseJsonl(this.data);
+                info.setText(formatRecordCount(countEntries(this.entries)));
+            }, 300);
+        });
+    }
+
+    handleEditorInput(text: string): void {
+        this.data = text;
+        this.requestSave();
+    }
+
+    renderList(container: HTMLElement, toolbar: HTMLElement): void {
         const queryInput = toolbar.createEl('input', {
             cls: 'jsonl-view-query',
             attr: {
@@ -1041,6 +1115,8 @@ export class JsonlView extends TextFileView {
             }
         });
         queryInput.value = this.query;
+
+        this.renderEditButton(toolbar);
 
         const expandAllBtn = toolbar.createEl('button', { text: 'Expand all', cls: 'jsonl-action-btn' });
         const collapseAllBtn = toolbar.createEl('button', { text: 'Collapse all', cls: 'jsonl-action-btn' });

@@ -185,3 +185,66 @@ describe('long files', () => {
         expect(body.children[0].open).toBe(false);
     });
 });
+
+describe('edit mode', () => {
+    // Odd on purpose: a blank line, an invalid line, CRLF, a record with its own spacing, no final newline.
+    const rawText = '{"a":1}\r\n\n  {"b" : [1,  2]}\nnot json\n\n\n{"c":"é"}';
+
+    it('saves the text as it was typed, with no reformatting', () => {
+        const view = makeView();
+        const requestSave = vi.spyOn(view, 'requestSave');
+        view.editorEl = { value: rawText } as HTMLTextAreaElement;
+
+        view.handleEditorInput(rawText);
+
+        expect(requestSave).toHaveBeenCalledTimes(1);
+        expect(view.getViewData()).toBe(rawText);
+        expect(view.data).toBe(rawText);
+    });
+
+    it('saves each edit as typed even when it leaves the file invalid', () => {
+        const view = makeView();
+        view.editorEl = { value: '' } as HTMLTextAreaElement;
+
+        view.editorEl.value = '{"a":1}\n{"broken": ';
+        view.handleEditorInput(view.editorEl.value);
+
+        expect(view.getViewData()).toBe('{"a":1}\n{"broken": ');
+    });
+
+    it('returns the file text unchanged when the editor is not open', () => {
+        const view = makeView();
+        vi.spyOn(view, 'renderJsonl').mockImplementation(() => undefined);
+
+        view.setViewData(rawText, true);
+
+        expect(view.editMode).toBe(false);
+        expect(view.getViewData()).toBe(rawText);
+    });
+
+    it('goes back to the list with the edited text parsed again', () => {
+        const view = makeView();
+        vi.spyOn(view, 'renderJsonl').mockImplementation(() => undefined);
+        view.setViewData('{"a":1}', true);
+
+        view.toggleEditMode();
+        expect(view.editMode).toBe(true);
+
+        view.editorEl = { value: '{"a":1}\nnot json\n{"b":2}' } as HTMLTextAreaElement;
+        view.toggleEditMode();
+
+        expect(view.editMode).toBe(false);
+        expect(view.data).toBe('{"a":1}\nnot json\n{"b":2}');
+        expect(view.entries.map((entry) => [entry.number, entry.error === undefined])).toEqual([[1, true], [2, false], [3, true]]);
+    });
+
+    it('opens a different file in the list, not in the editor', () => {
+        const view = makeView();
+        vi.spyOn(view, 'renderJsonl').mockImplementation(() => undefined);
+        view.editMode = true;
+
+        view.setViewData('{"a":1}', true);
+
+        expect(view.editMode).toBe(false);
+    });
+});
