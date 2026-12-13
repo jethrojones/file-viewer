@@ -42,7 +42,7 @@ interface ViewerConfig {
     extensions: string[];
 }
 
-const VIEWERS: ViewerConfig[] = [
+export const VIEWERS: ViewerConfig[] = [
     {
         key: 'csv',
         viewType: CSV_VIEW_TYPE,
@@ -88,8 +88,8 @@ const VIEWERS: ViewerConfig[] = [
         viewType: JSONL_VIEW_TYPE,
         enable: 'enableJsonlViewer',
         name: 'JSONL viewer',
-        desc: 'Open .jsonl files as pretty-printed records with a jq filter bar.',
-        extensions: ['jsonl']
+        desc: 'Open .jsonl and .ndjson files as pretty-printed records with a jq filter bar.',
+        extensions: ['jsonl', 'ndjson']
     }
 ];
 
